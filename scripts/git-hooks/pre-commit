@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+# 空仓库首次提交也适用，不需要项目工具链。
+git diff --cached --check
+
+# 混合语言仓库由本地入口统一安排检查，避免误用上级仓库的 npm。
+if [ -f scripts/git-hooks/project-lint ]; then
+    exec ./scripts/git-hooks/project-lint
+elif [ -f package.json ]; then
+    exec npm run lint --if-present
+fi
+
+printf '%s\n' '未配置项目 lint，本次仅检查 Git 暂存差异。' >&2
