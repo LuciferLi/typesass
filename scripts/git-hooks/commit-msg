@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+if [ ! -f "${1:-}" ]; then
+    printf '%s\n' '缺少 Git 提交信息文件。' >&2
+    exit 1
+fi
+
+# 在字节模式下识别 UTF-8 常用汉字 U+4E00 至 U+9FFF，不依赖系统中文区域设置。
+export LC_ALL=C
+title=$(sed -n '1{s/^[[:space:]]*//;s/[[:space:]]*$//;p;q;}' "$1")
+case "$title" in
+    'Merge '*|'Revert "'*|'fixup! '*|'squash! '*|'amend! '*) exit 0 ;;
+esac
+
+subject=$(printf '%s\n' "$title" | sed -En 's/^(feat|fix|refactor|docs|test|chore|style|build|ci|perf|revert)(\([^)]+\))?!?(:|：)[[:space:]]*//p')
+han=$(printf '(\344[\270-\277]|[\345-\351][\200-\277])[\200-\277]')
+case "$subject" in
+    调整|修改问题|修改代码|提交代码|更新|修复) subject='' ;;
+esac
+if ! printf '%s\n' "$subject" | grep -Eq "$han"; then
+    printf '%s\n' '请用类型和具体中文说明提交内容，例如 fix(login): 修复登录过期后的跳转' >&2
+    exit 1
+fi

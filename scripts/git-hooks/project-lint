@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+# 只改提交钩子时检查暂存脚本的语法和执行权限。
+if git diff --cached --quiet -- . ':(exclude)scripts/git-hooks/pre-commit' ':(exclude)scripts/git-hooks/commit-msg' ':(exclude)scripts/git-hooks/project-lint' ':(exclude).husky/pre-commit' ':(exclude).husky/commit-msg'; then
+    for hook in scripts/git-hooks/pre-commit scripts/git-hooks/commit-msg scripts/git-hooks/project-lint .husky/pre-commit .husky/commit-msg; do
+        case "$hook" in
+            .husky/*) git ls-files --error-unmatch "$hook" >/dev/null 2>&1 || continue ;;
+        esac
+        git ls-files -s -- "$hook" | grep -q '^100755 ' || { echo "$hook 缺少可执行权限或文件未暂存" >&2; exit 1; }
+        source_text=$(git show ":$hook")
+        printf '%s\n' "$source_text" | sh -n
+    done
+    exit 0
+fi
+
+if [ -f package.json ]; then
+    exec npm run lint --if-present
+fi
+if [ -f pubspec.yaml ]; then
+    exec flutter analyze --no-pub
+fi
+printf '%s\n' '未配置项目 lint，本次仅检查 Git 暂存差异。' >&2
